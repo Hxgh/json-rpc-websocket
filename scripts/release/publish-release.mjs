@@ -28,7 +28,7 @@ const getRepositoryUrl = () => {
   }
 
   throw new Error(
-    'package.json.repository.url 缺失，无法校验 Trusted Publisher 配置。'
+    'package.json.repository.url 缺失，无法校验 Trusted Publisher 配置。',
   );
 };
 
@@ -46,7 +46,7 @@ const run = (command, args) => {
       cwd: PROJECT_ROOT,
       env: process.env,
       shell: process.platform === 'win32',
-      stdio: 'inherit'
+      stdio: 'inherit',
     });
 
     child.on('exit', (code) => {
@@ -90,7 +90,7 @@ const getCommandOutput = (command, args) =>
   execFileSync(command, args, {
     cwd: PROJECT_ROOT,
     encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
 
 const normalizeGitHubRepository = (value) => {
@@ -122,7 +122,7 @@ const assertTrustedPublishingEnvironment = () => {
 
   if (!process.env.ACTIONS_ID_TOKEN_REQUEST_URL) {
     throw new Error(
-      '当前 GitHub Actions job 未提供 OIDC token 接口，请确认 workflow permissions 包含 id-token: write。'
+      '当前 GitHub Actions job 未提供 OIDC token 接口，请确认 workflow permissions 包含 id-token: write。',
     );
   }
 
@@ -130,7 +130,7 @@ const assertTrustedPublishingEnvironment = () => {
 
   if (!repositoryFromPackage) {
     throw new Error(
-      `无法从 package.json.repository.url 解析 GitHub 仓库，请检查当前值是否为标准 GitHub URL：${getRepositoryUrl()}`
+      `无法从 package.json.repository.url 解析 GitHub 仓库，请检查当前值是否为标准 GitHub URL：${getRepositoryUrl()}`,
     );
   }
 
@@ -140,8 +140,8 @@ const assertTrustedPublishingEnvironment = () => {
         'package.json.repository.url 与当前 GitHub 仓库不匹配。',
         `package.json: ${repositoryFromPackage}`,
         `GITHUB_REPOSITORY: ${process.env.GITHUB_REPOSITORY}`,
-        'npm Trusted Publisher 会校验该字段；请先修正仓库元数据，再重跑当前未发布版本。'
-      ].join(' ')
+        'npm Trusted Publisher 会校验该字段；请先修正仓库元数据，再重跑当前未发布版本。',
+      ].join(' '),
     );
   }
 };
@@ -160,11 +160,11 @@ const printTrustedPublisherTroubleshooting = () => {
   console.error('');
   console.error('若要在本地用 npm CLI 补配置，请先 npm login，然后执行：');
   console.error(
-    `npm trust github ${rootPackage.name} --repo ${trustedRepository} --file ${EXPECTED_WORKFLOW_FILE} --env ${EXPECTED_ENVIRONMENT} --yes`
+    `npm trust github ${rootPackage.name} --repo ${trustedRepository} --file ${EXPECTED_WORKFLOW_FILE} --env ${EXPECTED_ENVIRONMENT} --yes`,
   );
   console.error('');
   console.error(
-    '修正 Trusted Publisher 后，不要改版本号；直接重跑当前未发布版本即可。'
+    '修正 Trusted Publisher 后，不要改版本号；直接重跑当前未发布版本即可。',
   );
 };
 
@@ -178,8 +178,8 @@ const ensureTrustedPublishingToolchain = () => {
     throw new Error(
       [
         `当前 npm 版本为 ${npmVersion}，低于 Trusted Publishing 所需的最低版本 ${MIN_TRUSTED_PUBLISH_NPM.join('.')}`,
-        '请在发布 workflow 中先升级 npm，再执行 npm publish。'
-      ].join('。')
+        '请在发布 workflow 中先升级 npm，再执行 npm publish。',
+      ].join('。'),
     );
   }
 };
@@ -190,7 +190,7 @@ const isVersionPublished = () => {
       'view',
       `${rootPackage.name}@${rootPackage.version}`,
       'version',
-      '--json'
+      '--json',
     ]);
 
     return JSON.parse(output) === rootPackage.version;
@@ -211,7 +211,7 @@ assertTrustedPublishingEnvironment();
 
 if (isVersionPublished()) {
   console.log(
-    `${rootPackage.name}@${rootPackage.version} 已存在于 npm，跳过重复发布。`
+    `${rootPackage.name}@${rootPackage.version} 已存在于 npm，跳过重复发布。`,
   );
   setOutput('already_published', 'true');
   process.exit(0);

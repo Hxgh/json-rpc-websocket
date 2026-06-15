@@ -5,8 +5,8 @@ export default defineConfig({
     {
       format: 'esm',
       syntax: 'es2023',
-      dts: true
-    }
+      dts: true,
+    },
   ],
   output: {
     copy: [{ from: 'README.md' }],
@@ -23,14 +23,14 @@ export default defineConfig({
             unused: true,
             dead_code: true,
             // 避免 remoteEntry 的全局变量被 tree-shaking
-            toplevel: false
+            toplevel: false,
           },
           format: {
             comments: 'some',
-            preserve_annotations: true
-          }
-        }
-      }
-    }
-  }
+            preserve_annotations: true,
+          },
+        },
+      },
+    },
+  },
 });

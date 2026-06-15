@@ -36,8 +36,8 @@ const stripDistPrefix = (value) => {
     return Object.fromEntries(
       Object.entries(value).map(([key, nestedValue]) => [
         key,
-        stripDistPrefix(nestedValue)
-      ])
+        stripDistPrefix(nestedValue),
+      ]),
     );
   }
 
@@ -61,7 +61,7 @@ const distPackage = {
   dependencies: requireField(rootPackage, 'dependencies'),
   publishConfig: requireField(rootPackage, 'publishConfig'),
   packageManager: requireField(rootPackage, 'packageManager'),
-  private: false
+  private: false,
 };
 
 writeFileSync(DIST_PACKAGE_PATH, `${JSON.stringify(distPackage, null, 2)}\n`);

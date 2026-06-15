@@ -9,7 +9,7 @@
 /**
  * 编码 UTF-8（优化版本）
  */
-export function encodeUtf8(str: string): Uint8Array {
+export function encodeUtf8(str: string): Uint8Array<ArrayBuffer> {
   const length = str.length;
 
   // 快速检查是否为纯 ASCII

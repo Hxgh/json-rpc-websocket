@@ -147,13 +147,16 @@ console.log(`
 
 ```typescript
 // 监听所有收到的消息
-client.on("message", (response) => {
-  console.log("收到消息:", response);
+client.on("message", (event) => {
+  const message = event.data;
+  console.log("收到消息:", message);
 
-  if ("error" in response) {
-    console.error("RPC 错误:", response.error);
+  if ("error" in message) {
+    console.error("RPC 错误:", message.error);
+  } else if ("result" in message) {
+    console.log("RPC 结果:", message.result);
   } else {
-    console.log("RPC 结果:", response.result);
+    console.log("RPC 通知:", message.method);
   }
 });
 ```
@@ -195,6 +198,8 @@ interface ConnectionOptions {
   heartbeatInterval?: number; // 心跳间隔毫秒数（默认: 0 关闭，需后端支持 heartbeatMethod）
   heartbeatMethod?: string; // 心跳方法名（默认: 'ping'）
   debug?: boolean; // 启用调试日志（默认: false）
+  inboundMode?: "messagepack" | "raw"; // 入站模式（默认: 'messagepack'）
+  outboundMode?: "messagepack" | "raw"; // 出站模式（默认: 'messagepack'）
 }
 ```
 
@@ -301,7 +306,7 @@ interface SocketEvents {
   open: Event; // 连接打开
   close: CloseEvent; // 连接关闭
   error: Event; // 连接错误
-  message: JsonRpcResponse; // 收到消息
+  message: MessageEventData<TInboundMode>; // 收到消息（messagepack 为已解码消息，raw 为原始数据）
   reconnecting: {
     // 重连中
     attempt: number;

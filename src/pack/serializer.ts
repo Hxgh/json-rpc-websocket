@@ -21,7 +21,7 @@ const MAX_SAFE_INTEGER_HIGH = 0x1fffffffffffff; // 2^53 - 1
 export function serialize(
   data: SerializableValue | SerializableValue[],
   options?: SerializeOptions,
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   if (options?.multiple && !Array.isArray(data)) {
     throw new Error(
       'Invalid argument type: Expected an Array to serialize multiple values.',

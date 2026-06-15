@@ -12,18 +12,20 @@
 import { decode, encode } from '../pack';
 import { generateUUID } from '../tools';
 import type {
+  JsonRpcMessage,
   JsonRpcNotification,
   JsonRpcRequest,
   JsonRpcResponse,
 } from '../types/jsonrpc';
-import { JsonRpcErrorCode } from '../types/jsonrpc';
 import type {
   ConnectionOptions,
+  InboundMode,
   NotificationOptions,
   PerformanceStats,
+  RawOutboundData,
+  RawWebSocketData,
   RequestMetadata,
   RequestOptions,
-  RawOutboundData,
   SocketEvents,
   StreamController,
   StreamOptions,
@@ -31,30 +33,44 @@ import type {
 import { ConnectionState, SocketEvent } from '../types/socket';
 import { EventEmitter } from './event-emitter';
 
-const DEFAULT_OPTIONS: Required<Omit<ConnectionOptions, 'url' | 'protocols'>> =
-  {
-    autoReconnect: true,
-    reconnectInterval: 3000,
-    maxReconnectAttempts: 5,
-    defaultTimeout: 15000,
-    heartbeatInterval: 0, // 默认关闭，需要时手动开启
-    heartbeatMethod: 'ping',
-    debug: false,
-    inboundMode: 'messagepack',
-    outboundMode: 'messagepack',
-  };
+type DefaultConnectionOptions = Required<
+  Omit<ConnectionOptions<InboundMode>, 'url' | 'protocols'>
+>;
 
-export class JsonRpcWebSocketClient extends EventEmitter<SocketEvents> {
+type ResolvedConnectionOptions = ConnectionOptions<InboundMode> &
+  DefaultConnectionOptions;
+
+const DEFAULT_OPTIONS: DefaultConnectionOptions = {
+  autoReconnect: true,
+  reconnectInterval: 3000,
+  maxReconnectAttempts: 5,
+  defaultTimeout: 15000,
+  heartbeatInterval: 0, // 默认关闭，需要时手动开启
+  heartbeatMethod: 'ping',
+  debug: false,
+  inboundMode: 'messagepack',
+  outboundMode: 'messagepack',
+};
+
+function isJsonRpcResponse(
+  message: JsonRpcMessage,
+): message is JsonRpcResponse {
+  return 'result' in message || 'error' in message;
+}
+
+export class JsonRpcWebSocketClient<
+  TInboundMode extends InboundMode = 'messagepack',
+> extends EventEmitter<SocketEvents<TInboundMode>> {
   private ws: WebSocket | null = null;
-  private options: ConnectionOptions & typeof DEFAULT_OPTIONS;
+  private options: ResolvedConnectionOptions;
   private pendingRequests = new Map<string | number, RequestMetadata>();
   private streamCallbacks = new Map<
     string | number,
     (response: JsonRpcResponse) => void
   >();
   private reconnectAttempts = 0;
-  private reconnectTimeoutId: NodeJS.Timeout | null = null;
-  private heartbeatIntervalId: NodeJS.Timeout | null = null;
+  private reconnectTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  private heartbeatIntervalId: ReturnType<typeof setInterval> | null = null;
   private stats: PerformanceStats = {
     requestsSent: 0,
     responsesReceived: 0,
@@ -66,7 +82,7 @@ export class JsonRpcWebSocketClient extends EventEmitter<SocketEvents> {
   };
   private responseTimes: number[] = [];
 
-  constructor(options: ConnectionOptions) {
+  constructor(options: ConnectionOptions<TInboundMode>) {
     super();
     this.options = { ...DEFAULT_OPTIONS, ...options };
     this.connect();
@@ -130,68 +146,76 @@ export class JsonRpcWebSocketClient extends EventEmitter<SocketEvents> {
    */
   private handleMessage(event: MessageEvent): void {
     try {
-      const rawData = event.data as ArrayBuffer;
+      const rawData = event.data as RawWebSocketData;
 
       if (this.options.inboundMode === 'raw') {
         this.log('Received raw message:', rawData);
         this.stats.responsesReceived++;
-        this.emit(SocketEvent.Message, { decoded: false, rawData });
+        this.emitRawMessage(rawData);
         return;
       }
 
-      const response = decode(new Uint8Array(rawData)) as JsonRpcResponse;
+      const decodedRawData = rawData as ArrayBuffer;
+      const message = decode(new Uint8Array(decodedRawData)) as JsonRpcMessage;
 
-      this.log('Received:', response);
+      this.log('Received:', message);
 
       // 统计
       this.stats.responsesReceived++;
 
       // 检查是否为错误响应
-      if ('error' in response) {
+      if ('error' in message) {
         this.stats.errors++;
       }
 
       // 处理流式响应
-      if (response.id !== null) {
-        const streamCallback = this.streamCallbacks.get(response.id);
+      if (isJsonRpcResponse(message) && message.id !== null) {
+        const streamCallback = this.streamCallbacks.get(message.id);
         if (streamCallback) {
-          streamCallback(response);
-          this.emit(SocketEvent.Message, {
-            decoded: true,
-            data: response,
-            rawData,
-          });
+          streamCallback(message);
+          this.emitDecodedMessage(message, decodedRawData);
           return;
         }
 
         // 处理普通响应
-        const metadata = this.pendingRequests.get(response.id);
+        const metadata = this.pendingRequests.get(message.id);
         if (metadata) {
           clearTimeout(metadata.timeoutId);
-          this.pendingRequests.delete(response.id);
+          this.pendingRequests.delete(message.id);
 
           // 计算响应时间
           const responseTime = Date.now() - metadata.timestamp;
           this.updateResponseTime(responseTime);
 
-          if ('error' in response) {
+          if ('error' in message) {
             metadata.reject(
-              new Error(`${response.error.message} (${response.error.code})`),
+              new Error(`${message.error.message} (${message.error.code})`),
             );
           } else {
-            metadata.resolve(response.result);
+            metadata.resolve(message.result);
           }
         }
       }
 
-      this.emit(SocketEvent.Message, {
-        decoded: true,
-        data: response,
-        rawData,
-      });
+      this.emitDecodedMessage(message, decodedRawData);
     } catch (error) {
       this.log('Failed to decode message:', error);
     }
+  }
+
+  private emitRawMessage(rawData: RawWebSocketData): void {
+    this.emit(SocketEvent.Message, {
+      decoded: false,
+      rawData,
+    } as SocketEvents<TInboundMode>['message']);
+  }
+
+  private emitDecodedMessage(data: JsonRpcMessage, rawData: ArrayBuffer): void {
+    this.emit(SocketEvent.Message, {
+      decoded: true,
+      data,
+      rawData,
+    } as SocketEvents<TInboundMode>['message']);
   }
 
   /**
@@ -203,10 +227,7 @@ export class JsonRpcWebSocketClient extends EventEmitter<SocketEvents> {
     this.emit(SocketEvent.Close, event);
 
     // 拒绝所有待处理的请求
-    this.rejectAllPendingRequests(
-      new Error('Connection closed'),
-      JsonRpcErrorCode.ConnectionClosed,
-    );
+    this.rejectAllPendingRequests(new Error('Connection closed'));
 
     // 自动重连
     if (this.options.autoReconnect) {
@@ -289,8 +310,8 @@ export class JsonRpcWebSocketClient extends EventEmitter<SocketEvents> {
   /**
    * 拒绝所有待处理的请求
    */
-  private rejectAllPendingRequests(error: Error, code: JsonRpcErrorCode): void {
-    for (const [id, metadata] of this.pendingRequests) {
+  private rejectAllPendingRequests(error: Error): void {
+    for (const metadata of this.pendingRequests.values()) {
       clearTimeout(metadata.timeoutId);
       metadata.reject(error);
     }
@@ -406,7 +427,9 @@ export class JsonRpcWebSocketClient extends EventEmitter<SocketEvents> {
     }
 
     if (this.options.outboundMode === 'raw') {
-      throw new Error('Outbound raw mode cannot send JSON-RPC stream requests.');
+      throw new Error(
+        'Outbound raw mode cannot send JSON-RPC stream requests.',
+      );
     }
 
     const id = options.id ?? generateUUID();
@@ -475,10 +498,7 @@ export class JsonRpcWebSocketClient extends EventEmitter<SocketEvents> {
       this.ws = null;
     }
 
-    this.rejectAllPendingRequests(
-      new Error('Connection closed by client'),
-      JsonRpcErrorCode.ConnectionClosed,
-    );
+    this.rejectAllPendingRequests(new Error('Connection closed by client'));
 
     this.removeAllListeners();
   }

@@ -3,6 +3,7 @@
     "lib": ["ES2021", "DOM"],
     "module": "ESNext",
     "target": "ES2021",
+    "rootDir": "src",
     "noEmit": true,
     "strict": true,
     "skipLibCheck": true,

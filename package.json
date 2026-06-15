@@ -1,6 +1,6 @@
 {
   "name": "@rfkit/json-rpc-websocket",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "type": "module",
   "description": "A lightweight JSON-RPC 2.0 client implementation over WebSocket, supporting request-response, notifications, and batch processing",
   "author": "Hxgh",
@@ -44,24 +44,25 @@
     "dev": "rslib build --watch",
     "format": "biome format --write",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm build && pnpm test:runtime",
+    "test": "pnpm build && pnpm test:runtime && pnpm test:types",
     "test:runtime": "node test-inbound-mode.mjs",
+    "test:types": "tsc --noEmit -p tsconfig.test-types.json",
     "build:npm": "pnpm release:publish",
     "publish:npm": "pnpm build && npm publish ./dist --access public",
     "release:publish": "node ./scripts/release/publish-release.mjs",
     "release:version": "changeset version",
-    "validate:release": "pnpm typecheck && pnpm build:release && pnpm test:runtime && npm pack ./dist --dry-run"
+    "validate:release": "pnpm typecheck && pnpm build:release && pnpm test:runtime && pnpm test:types && npm pack ./dist --dry-run"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.5.0",
     "@changesets/cli": "2.31.0",
-    "@biomejs/biome": "^1.9.4",
-    "@rslib/core": "^0.5.3",
-    "@types/node": "^22.8.1",
+    "@rslib/core": "^0.22.1",
+    "@types/node": "^25.9.3",
     "@types/ws": "^8.18.1",
-    "typescript": "^5.8.2"
+    "typescript": "^6.0.3"
   },
   "dependencies": {
-    "ws": "^8.20.1"
+    "ws": "^8.21.0"
   },
   "private": true,
   "publishConfig": {

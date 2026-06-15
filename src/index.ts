@@ -4,40 +4,40 @@
  */
 
 // 主客户端类
-export { JsonRpcWebSocketClient as default } from './core/client';
-export { JsonRpcWebSocketClient } from './core/client';
-
+export {
+  JsonRpcWebSocketClient as default,
+  JsonRpcWebSocketClient,
+} from './core/client';
+// MessagePack 编解码
+export { decode, deserialize, encode, serialize } from './pack';
+export type { DeserializeOptions, SerializeOptions } from './pack/types';
+// 工具函数
+export { generateUUID } from './tools';
 // 类型导出
 export type {
+  AnyMessageEventData,
+  // Socket 类型
+  ConnectionOptions,
+  ConnectionState,
+  InboundMode,
+  JsonRpcError,
+  JsonRpcErrorCode,
+  JsonRpcMessage,
+  JsonRpcNotification,
   // JSON-RPC 类型
   JsonRpcRequest,
   JsonRpcResponse,
   JsonRpcSuccess,
-  JsonRpcError,
-  JsonRpcNotification,
-  JsonRpcMessage,
-  JsonRpcErrorCode,
-  // Socket 类型
-  ConnectionOptions,
-  RequestOptions,
-  NotificationOptions,
-  StreamOptions,
-  StreamController,
-  SocketEvents,
-  PerformanceStats,
-  ConnectionState,
-  InboundMode,
-  OutboundMode,
-  RawOutboundData,
   MessageEventData,
+  NotificationOptions,
+  OutboundMode,
+  PerformanceStats,
+  RawOutboundData,
+  RawWebSocketData,
+  RequestOptions,
+  SocketEvents,
+  StreamController,
+  StreamOptions,
 } from './types';
-
 // 事件常量
 export { SocketEvent } from './types';
-
-// MessagePack 编解码
-export { encode, decode, serialize, deserialize } from './pack';
-export type { SerializeOptions, DeserializeOptions } from './pack/types';
-
-// 工具函数
-export { generateUUID } from './tools';

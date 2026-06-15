@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "lib": ["ES2021", "DOM"],
+    "module": "ESNext",
+    "target": "ES2021",
+    "strict": true,
+    "skipLibCheck": false,
+    "moduleResolution": "bundler",
+    "types": []
+  },
+  "files": ["test-types.ts"]
+}

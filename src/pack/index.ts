@@ -13,4 +13,4 @@ export const encode = serializeFunc;
 export const decode = deserializeFunc;
 
 // 导出类型
-export type { SerializeOptions, DeserializeOptions } from './types';
+export type { DeserializeOptions, SerializeOptions } from './types';

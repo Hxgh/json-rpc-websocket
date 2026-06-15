@@ -1,5 +1,5 @@
 import { WebSocket, WebSocketServer } from 'ws';
-import JSONRPCWebSocket, { SocketEvent, encode } from './dist/index.js';
+import JSONRPCWebSocket, { encode, SocketEvent } from './dist/index.js';
 
 globalThis.WebSocket = WebSocket;
 

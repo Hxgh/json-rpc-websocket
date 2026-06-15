@@ -2,11 +2,12 @@
  * WebSocket 客户端类型定义
  */
 
-import type { JsonRpcResponse } from './jsonrpc';
+import type { JsonRpcMessage } from './jsonrpc';
 
 export type InboundMode = 'messagepack' | 'raw';
 export type OutboundMode = 'messagepack' | 'raw';
-export type RawOutboundData = string | ArrayBuffer | ArrayBufferView | Blob;
+export type RawWebSocketData = string | Blob | BufferSource;
+export type RawOutboundData = RawWebSocketData;
 
 /**
  * WebSocket 连接状态
@@ -21,7 +22,9 @@ export enum ConnectionState {
 /**
  * 连接配置
  */
-export interface ConnectionOptions {
+export interface ConnectionOptions<
+  TInboundMode extends InboundMode = InboundMode,
+> {
   /** WebSocket URL */
   url: string;
   /** WebSocket 协议 */
@@ -41,7 +44,7 @@ export interface ConnectionOptions {
   /** 是否启用调试日志 */
   debug?: boolean;
   /** 入站消息模式，默认 MessagePack JSON-RPC 解码 */
-  inboundMode?: InboundMode;
+  inboundMode?: TInboundMode;
   /** 出站消息模式，默认 MessagePack JSON-RPC 编码 */
   outboundMode?: OutboundMode;
 }
@@ -98,7 +101,7 @@ export interface DecodedMessageEventData {
   /** 消息是否已解码 */
   decoded: true;
   /** 解码后的消息 */
-  data: JsonRpcResponse;
+  data: JsonRpcMessage;
   /** 原始二进制数据（用于转发） */
   rawData: ArrayBuffer;
 }
@@ -106,14 +109,21 @@ export interface DecodedMessageEventData {
 export interface RawMessageEventData {
   /** 消息是否已解码 */
   decoded: false;
-  /** 原始二进制数据（用于转发） */
-  rawData: ArrayBuffer;
+  /** 原始 WebSocket 数据 */
+  rawData: RawWebSocketData;
 }
 
 /**
- * 消息事件数据（包含原始数据用于转发）
+ * 任意消息事件数据（包含原始数据用于转发）
  */
-export type MessageEventData = DecodedMessageEventData | RawMessageEventData;
+export type AnyMessageEventData = DecodedMessageEventData | RawMessageEventData;
+
+/**
+ * 当前入站模式对应的消息事件数据。
+ * 不指定模式时表示全部可能的消息事件，便于兼容旧用法。
+ */
+export type MessageEventData<TInboundMode extends InboundMode = InboundMode> =
+  TInboundMode extends 'raw' ? RawMessageEventData : DecodedMessageEventData;
 
 /**
  * 事件名称常量
@@ -131,7 +141,8 @@ export const SocketEvent = {
 /**
  * 事件类型
  */
-export interface SocketEvents extends Record<string, unknown> {
+export interface SocketEvents<TInboundMode extends InboundMode = 'messagepack'>
+  extends Record<string, unknown> {
   /** 连接打开 */
   open: Event;
   /** 连接关闭 */
@@ -139,7 +150,7 @@ export interface SocketEvents extends Record<string, unknown> {
   /** 连接错误 */
   error: Event;
   /** 收到消息 */
-  message: MessageEventData;
+  message: MessageEventData<TInboundMode>;
   /** 重连中 */
   reconnecting: { attempt: number; maxAttempts: number };
   /** 重连成功 */
@@ -162,7 +173,7 @@ export interface RequestMetadata {
   /** 发送时间戳 */
   timestamp: number;
   /** 超时定时器 */
-  timeoutId: NodeJS.Timeout;
+  timeoutId: ReturnType<typeof setTimeout>;
   /** 成功回调 */
   resolve: (value: unknown) => void;
   /** 失败回调 */
