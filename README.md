@@ -10,7 +10,7 @@
 - 🔒 **完全类型安全** - 100% TypeScript，完整的泛型支持
 - 🚀 **极致性能** - 优化的 MessagePack 编解码，零拷贝策略
 - 🔄 **自动重连** - 内置智能重连机制，可配置重连策略
-- 💓 **心跳检测** - 自动保持连接活跃
+- 💓 **心跳保活** - 通过 JSON-RPC 通知保持连接活跃
 - 📊 **性能监控** - 实时统计请求、响应、延迟等指标
 - 🌊 **流式响应** - 支持长连接流式数据传输
 - 🎯 **事件驱动** - 类型安全的事件系统
@@ -58,6 +58,8 @@ client.on("error", (error) => {
   console.error("错误:", error);
 });
 ```
+
+`heartbeatInterval` 会按指定间隔发送 `heartbeatMethod` 通知，服务端需要支持该方法。它用于连接保活，不等待心跳响应，也不替代业务层的健康检查。
 
 ### 发送请求（类型安全）
 
@@ -181,6 +183,8 @@ client.on("reconnect_failed", () => {
 client.reconnectToUrl("ws://backup.server.com:8080");
 ```
 
+`open` 会在每次物理连接成功时触发；`reconnected` 只在自动重连或 `reconnectToUrl()` 成功后触发。连接断开时，`request()`、`notify()`、`stream()` 和 `sendRaw()` 会立即失败，客户端不会自动缓存或重放业务请求。
+
 ## 🔧 API 参考
 
 ### `JsonRpcWebSocketClient`
@@ -285,7 +289,7 @@ client.close(1000, "Normal Closure");
 
 ##### `reconnectToUrl(url): void`
 
-重连到新 URL
+重连到新 URL，并保留已经注册的事件监听器
 
 ```typescript
 client.reconnectToUrl("ws://new-server.com:8080");

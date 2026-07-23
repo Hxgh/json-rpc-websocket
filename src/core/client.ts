@@ -68,6 +68,8 @@ export class JsonRpcWebSocketClient<
     string | number,
     (response: JsonRpcResponse) => void
   >();
+  private isClosed = false;
+  private isReconnecting = false;
   private reconnectAttempts = 0;
   private reconnectTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private heartbeatIntervalId: ReturnType<typeof setInterval> | null = null;
@@ -113,18 +115,32 @@ export class JsonRpcWebSocketClient<
    * 建立连接
    */
   private connect(): void {
-    if (this.ws && this.ws.readyState === ConnectionState.Connecting) {
+    if (
+      this.isClosed ||
+      (this.ws &&
+        (this.ws.readyState === ConnectionState.Connecting ||
+          this.ws.readyState === ConnectionState.Open))
+    ) {
       return;
     }
 
     try {
-      this.ws = new WebSocket(this.options.url, this.options.protocols);
-      this.ws.binaryType = 'arraybuffer';
+      const socket = new WebSocket(this.options.url, this.options.protocols);
+      this.ws = socket;
+      socket.binaryType = 'arraybuffer';
 
-      this.ws.onopen = this.handleOpen.bind(this);
-      this.ws.onmessage = this.handleMessage.bind(this);
-      this.ws.onclose = this.handleClose.bind(this);
-      this.ws.onerror = this.handleError.bind(this);
+      socket.onopen = (event) => {
+        if (this.ws === socket) this.handleOpen(event);
+      };
+      socket.onmessage = (event) => {
+        if (this.ws === socket) this.handleMessage(event);
+      };
+      socket.onclose = (event) => {
+        if (this.ws === socket) this.handleClose(event);
+      };
+      socket.onerror = (event) => {
+        if (this.ws === socket) this.handleError(event);
+      };
     } catch (error) {
       this.log('Connection error:', error);
       this.scheduleReconnect();
@@ -136,9 +152,15 @@ export class JsonRpcWebSocketClient<
    */
   private handleOpen(event: Event): void {
     this.log('Connection opened');
+    const socket = this.ws;
+    const wasReconnecting = this.isReconnecting;
+    this.isReconnecting = false;
     this.reconnectAttempts = 0;
     this.startHeartbeat();
     this.emit(SocketEvent.Open, event);
+    if (wasReconnecting && this.ws === socket) {
+      this.emit(SocketEvent.Reconnected, undefined);
+    }
   }
 
   /**
@@ -223,6 +245,7 @@ export class JsonRpcWebSocketClient<
    */
   private handleClose(event: CloseEvent): void {
     this.log('Connection closed:', event.code, event.reason);
+    this.ws = null;
     this.stopHeartbeat();
     this.emit(SocketEvent.Close, event);
 
@@ -230,7 +253,7 @@ export class JsonRpcWebSocketClient<
     this.rejectAllPendingRequests(new Error('Connection closed'));
 
     // 自动重连
-    if (this.options.autoReconnect) {
+    if (!this.isClosed && this.options.autoReconnect && this.ws === null) {
       this.scheduleReconnect();
     }
   }
@@ -247,16 +270,18 @@ export class JsonRpcWebSocketClient<
    * 安排重连
    */
   private scheduleReconnect(): void {
-    if (this.reconnectTimeoutId) {
+    if (this.isClosed || this.reconnectTimeoutId) {
       return;
     }
 
     if (this.reconnectAttempts >= this.options.maxReconnectAttempts) {
       this.log('Max reconnect attempts reached');
+      this.isReconnecting = false;
       this.emit(SocketEvent.ReconnectFailed, undefined);
       return;
     }
 
+    this.isReconnecting = true;
     this.reconnectAttempts++;
     this.stats.reconnectCount++;
 
@@ -264,15 +289,15 @@ export class JsonRpcWebSocketClient<
       `Reconnecting in ${this.options.reconnectInterval}ms (attempt ${this.reconnectAttempts}/${this.options.maxReconnectAttempts})`,
     );
 
-    this.emit(SocketEvent.Reconnecting, {
-      attempt: this.reconnectAttempts,
-      maxAttempts: this.options.maxReconnectAttempts,
-    });
-
     this.reconnectTimeoutId = setTimeout(() => {
       this.reconnectTimeoutId = null;
       this.connect();
     }, this.options.reconnectInterval);
+
+    this.emit(SocketEvent.Reconnecting, {
+      attempt: this.reconnectAttempts,
+      maxAttempts: this.options.maxReconnectAttempts,
+    });
   }
 
   /**
@@ -484,7 +509,8 @@ export class JsonRpcWebSocketClient<
    * 关闭连接
    */
   close(code?: number, reason?: string): void {
-    this.options.autoReconnect = false;
+    this.isClosed = true;
+    this.isReconnecting = false;
 
     if (this.reconnectTimeoutId) {
       clearTimeout(this.reconnectTimeoutId);
@@ -493,10 +519,7 @@ export class JsonRpcWebSocketClient<
 
     this.stopHeartbeat();
 
-    if (this.ws) {
-      this.ws.close(code, reason);
-      this.ws = null;
-    }
+    this.closeCurrentSocket(code, reason);
 
     this.rejectAllPendingRequests(new Error('Connection closed by client'));
 
@@ -507,11 +530,32 @@ export class JsonRpcWebSocketClient<
    * 更换 URL 并重连
    */
   reconnectToUrl(url: string): void {
-    this.close();
+    if (this.reconnectTimeoutId) {
+      clearTimeout(this.reconnectTimeoutId);
+      this.reconnectTimeoutId = null;
+    }
+
+    this.stopHeartbeat();
+    this.closeCurrentSocket();
+    this.rejectAllPendingRequests(new Error('Connection replaced'));
+
     this.options.url = url;
-    this.options.autoReconnect = true;
+    this.isClosed = false;
+    this.isReconnecting = true;
     this.reconnectAttempts = 0;
     this.connect();
+  }
+
+  private closeCurrentSocket(code?: number, reason?: string): void {
+    const socket = this.ws;
+    this.ws = null;
+    if (!socket) return;
+
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.onerror = null;
+    socket.close(code, reason);
   }
 
   /**
