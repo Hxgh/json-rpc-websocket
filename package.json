@@ -37,11 +37,11 @@
   ],
   "scripts": {
     "changeset": "changeset",
-    "build": "rslib build && node ./scripts/release/write-dist-package.mjs",
+    "build": "vite build",
     "build:release": "pnpm build",
-    "build:analyze": "rslib build --analyze",
+    "build:analyze": "vite build --mode analyze",
     "check": "biome check --write",
-    "dev": "rslib build --watch",
+    "dev": "vite build --watch",
     "format": "biome format --write",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && pnpm test:runtime && pnpm test:types",
@@ -57,7 +57,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.0",
     "@changesets/cli": "2.31.0",
-    "@rslib/core": "^0.22.1",
+    "vite": "8.4.3",
     "@types/node": "^25.9.3",
     "@types/ws": "^8.18.1",
     "typescript": "^6.0.3"
