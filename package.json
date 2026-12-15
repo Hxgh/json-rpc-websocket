@@ -55,15 +55,15 @@
     "validate:release": "pnpm typecheck && pnpm build:release && pnpm test:runtime && pnpm test:types && npm pack ./dist --dry-run"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.0",
-    "@changesets/cli": "2.31.0",
-    "vite": "8.4.3",
-    "@types/node": "^25.9.3",
-    "@types/ws": "^8.18.1",
-    "typescript": "^6.0.3"
+    "@biomejs/biome": "^2.6.11",
+    "@changesets/cli": "3.2.0",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2",
+    "vite": "8.4.3"
   },
   "dependencies": {
-    "ws": "^8.21.0"
+    "ws": "^8.23.2"
   },
   "private": true,
   "publishConfig": {

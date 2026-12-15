@@ -1,9 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { defineConfig } from 'vite';
 
 const require = createRequire(import.meta.url);
+const tscBin = join(
+  dirname(require.resolve('typescript/package.json')),
+  'bin/tsc',
+);
 
 export default defineConfig(({ mode }) => ({
   build: {
@@ -35,12 +40,7 @@ export default defineConfig(({ mode }) => ({
       writeBundle() {
         execFileSync(
           process.execPath,
-          [
-            require.resolve('typescript/bin/tsc'),
-            '--noEmit',
-            'false',
-            '--emitDeclarationOnly',
-          ],
+          [tscBin, '--noEmit', 'false', '--emitDeclarationOnly'],
           { stdio: 'inherit' },
         );
         copyFileSync('README.md', 'dist/README.md');
