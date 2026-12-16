@@ -40,27 +40,32 @@
     "build": "vite build",
     "build:release": "pnpm build",
     "build:analyze": "vite build --mode analyze",
-    "check": "biome check --write",
+    "check:lint": "oxlint .",
+    "check:format": "oxfmt --check .",
+    "fix:lint": "oxlint --fix .",
+    "check": "pnpm fix:lint && pnpm format",
     "dev": "vite build --watch",
-    "format": "biome format --write",
+    "format": "oxfmt .",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && pnpm test:runtime && pnpm test:types",
     "test:runtime": "node test-inbound-mode.mjs && pnpm test:connection",
     "test:connection": "node --test test-connection-lifecycle.mjs",
     "test:types": "tsc --noEmit -p tsconfig.test-types.json",
+    "validate": "git diff --check && pnpm check:lint && pnpm check:format && pnpm typecheck && pnpm build:release && pnpm test:runtime && pnpm test:types",
     "build:npm": "pnpm release:publish",
     "publish:npm": "pnpm build && npm publish ./dist --access public",
     "release:publish": "node ./scripts/release/publish-release.mjs",
     "release:version": "changeset version",
-    "validate:release": "pnpm typecheck && pnpm build:release && pnpm test:runtime && pnpm test:types && npm pack ./dist --dry-run"
+    "validate:release": "pnpm validate && npm pack ./dist --dry-run"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
-    "@changesets/cli": "3.2.0",
+    "@changesets/cli": "^3.2.0",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "typescript": "^7.0.2",
-    "vite": "8.4.3"
+    "vite": "^8.4.4"
   },
   "dependencies": {
     "ws": "^8.23.2"

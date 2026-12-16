@@ -53,7 +53,9 @@ export type JsonRpcResponse<T = unknown> = JsonRpcSuccess<T> | JsonRpcError;
  * JSON-RPC 2.0 消息（请求、响应或通知）
  */
 export type JsonRpcMessage<T = unknown> =
-  JsonRpcRequest<T> | JsonRpcResponse<T> | JsonRpcNotification<T>;
+  | JsonRpcRequest<T>
+  | JsonRpcResponse<T>
+  | JsonRpcNotification<T>;
 
 /**
  * 标准错误码
