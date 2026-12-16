@@ -141,8 +141,9 @@ export const SocketEvent = {
 /**
  * 事件类型
  */
-export interface SocketEvents<TInboundMode extends InboundMode = 'messagepack'>
-  extends Record<string, unknown> {
+export interface SocketEvents<
+  TInboundMode extends InboundMode = 'messagepack',
+> extends Record<string, unknown> {
   /** 连接打开 */
   open: Event;
   /** 连接关闭 */
